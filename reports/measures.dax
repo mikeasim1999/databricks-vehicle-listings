@@ -1,0 +1,571 @@
+-- =============================================================================
+-- Denver Vehicle Listings — Power BI DAX Measures
+-- Semantic Model: Denver Vehicle Buyer Report
+-- All measures stored in the _Measures table
+-- Total: 33 measures
+-- =============================================================================
+
+
+-- =============================================================================
+-- DAILY LISTING METRICS
+-- Display Folder: Daily Listing Metrics
+-- Core business measures for daily vehicle listing analysis
+-- =============================================================================
+
+-- Number of Listings
+-- Distinct count of listings in the current filter context
+Number of Listings =
+DISTINCTCOUNT('Daily Listings'[Listing ID])
+
+-- Format: #,0
+
+
+-- Median List Price
+-- Median list price across filtered listings
+Median List Price =
+MEDIAN('Daily Listings'[List Price])
+
+-- Format: $#,0
+
+
+-- Average Days on Market
+-- Mean days on market across filtered listings
+Average Days on Market =
+AVERAGE('Daily Listings'[Days on Market])
+
+-- Format: 0
+
+
+-- Price Reduction Percentage
+-- Average price reduction as a percentage of original list price
+Price Reduction Percentage =
+AVERAGEX(
+    'Daily Listings',
+    DIVIDE(
+        'Daily Listings'[Total Price Reduction],
+        'Daily Listings'[Original List Price],
+        0
+    )
+)
+
+-- Format: 0.00%
+
+
+-- Percentage of Listings with Price Reduction
+-- Share of listings that have had at least one price drop
+Percentage of Listings with Price Reduction =
+DIVIDE(
+    CALCULATE(
+        [Number of Listings],
+        'Daily Listings'[Total Price Reduction] > 0
+    ),
+    [Number of Listings],
+    0
+)
+
+-- Format: 0.00%
+
+
+-- Avg Daily Listings
+-- Average number of listings per day across the days in the current filter
+-- context. Use this for the Listings sparkline: summed by week,
+-- [Number of Listings] would count every listing seen during the week,
+-- not daily inventory.
+Avg Daily Listings =
+MEDIANX( VALUES ( 'Date'[Date] ), [Number of Listings] )
+
+-- Format: #,0
+
+
+-- Avg Price Growth Over Selected Period
+-- Percentage change in median list price from first to last selected date
+Avg Price Growth Over Selected Period =
+VAR min_date_calc =
+CALCULATE(
+    [Median List Price],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Min Selected Date]))
+
+VAR max_date_calc =
+CALCULATE(
+    [Median List Price],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Max Selected Date]))
+
+VAR growth =
+DIVIDE(
+    max_date_calc - min_date_calc,
+    min_date_calc)
+
+RETURN
+growth
+
+-- Format: 0.00%
+
+
+-- Avg Days on Market Growth Over Selected Period
+-- Percentage change in avg days on market from first to last selected date
+Avg Days on Market Growth Over Selected Period =
+VAR min_date_calc =
+CALCULATE(
+    [Average Days on Market],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Min Selected Date]))
+
+VAR max_date_calc =
+CALCULATE(
+    [Average Days on Market],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Max Selected Date]))
+
+VAR growth =
+DIVIDE(
+    max_date_calc - min_date_calc,
+    min_date_calc)
+
+RETURN
+growth
+
+-- Format: 0.00%
+
+
+-- Number of Listings Growth Over Selected Period
+-- Percentage change in listing count from first to last selected date
+Number of Listings Growth Over Selected Period =
+VAR min_date_calc =
+CALCULATE(
+    [Number of Listings],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Min Selected Date]))
+
+VAR max_date_calc =
+CALCULATE(
+    [Number of Listings],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Max Selected Date]))
+
+VAR growth =
+DIVIDE(
+    max_date_calc - min_date_calc,
+    min_date_calc)
+
+RETURN
+growth
+
+-- Format: 0.00%
+
+
+-- Price Reduction Percentage Growth Over Selected Period
+-- Percentage change in price reduction % from first to last selected date
+Price Reduction Percentage Growth Over Selected Period =
+VAR min_date_calc =
+CALCULATE(
+    [Price Reduction Percentage],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Min Selected Date]))
+
+VAR max_date_calc =
+CALCULATE(
+    [Price Reduction Percentage],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Max Selected Date]))
+
+VAR growth =
+DIVIDE(
+    max_date_calc - min_date_calc,
+    min_date_calc)
+
+RETURN
+growth
+
+-- Format: 0.00%
+
+
+-- Percentage of Listings With Price Reduction Percentage Growth Over Selected Period
+-- Percentage change in reduction rate from first to last selected date
+Percentage of Listings With Price Reduction Percentage Growth Over Selected Period =
+VAR min_date_calc =
+CALCULATE(
+    [Percentage of Listings with Price Reduction],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Min Selected Date]))
+
+VAR max_date_calc =
+CALCULATE(
+    [Percentage of Listings with Price Reduction],
+    FILTER(ALLSELECTED('date'), 'Date'[Date] = [Max Selected Date]))
+
+VAR growth =
+DIVIDE(
+    max_date_calc - min_date_calc,
+    min_date_calc)
+
+RETURN
+growth
+
+-- Format: 0.00%
+
+
+-- =============================================================================
+-- CONDITIONAL FORMATTING & REPORT
+-- Display Folder: CF
+-- Measures for report interactivity, labels, and drill-through CF
+-- =============================================================================
+
+-- Min Selected Date
+-- Earliest date in the current slicer selection
+Min Selected Date =
+CALCULATE(
+    MIN('Date'[Date]),
+        ALLSELECTED('Date')
+    )
+
+
+-- Max Selected Date
+-- Latest date in the current slicer selection
+Max Selected Date =
+CALCULATE(
+    MAX('Date'[Date]),
+        ALLSELECTED('Date')
+    )
+
+
+-- Report Subtitle
+-- Dynamic subtitle showing selected timeframe and date range
+Report Subtitle =
+VAR _selectedTimeframe = SELECTEDVALUE('Timeframe Selection'[Type], "MTD")
+VAR _minDate = MIN('Date'[Date])
+VAR _maxDate = MAX('Date'[Date])
+RETURN
+    _selectedTimeframe & ": " & FORMAT(_minDate, "MMM D, YYYY") & " – " & FORMAT(_maxDate, "MMM D, YYYY")
+
+
+-- Last Refresh Tag
+-- Displays the last data refresh timestamp
+Last Refresh Tag =
+"Last Refreshed: " & MAX('Last Refresh Datetime'[Last Refresh Datetime])
+
+
+-- Drill Through Filters
+-- Dynamic label showing active drill-through filter context (Make / Model / Trim)
+Drill Through Filters =
+VAR selected_make = "Make: " & SELECTEDVALUE(Vehicles[Make])
+VAR selected_model = "Model: " & SELECTEDVALUE(Vehicles[Model])
+VAR selected_trim = "Trim: " & SELECTEDVALUE(Vehicles[Trim])
+
+VAR _condition =
+SWITCH(
+    TRUE(),
+        ISFILTERED(Vehicles[Trim]),
+            selected_make & UNICHAR(10) & selected_model & UNICHAR(10) & selected_trim,
+        ISFILTERED(Vehicles[Model]),
+            selected_make & UNICHAR(10) & selected_model,
+        selected_make
+)
+
+RETURN
+_condition
+
+
+-- CF - Last Listing Price
+-- Conditional formatting for drill-through table: Last Listing Price
+-- Compares row value to median via ALLSELECTED. Green = below median (good
+-- for buyers), Red = above median, Yellow = slightly above.
+-- 5-tier color scale: #C6EFCE / #E2EFDA / #FFFFFF / #FFEB9C / #FFC7CE
+CF - Last Listing Price =
+VAR _rowVal = MAX('Vehicle Listings'[Last Listing Price])
+VAR _benchmark = CALCULATE([Median Last Listing Price], ALLSELECTED('Vehicle Listings'))
+VAR _diff = DIVIDE(_rowVal - _benchmark, _benchmark, 0)
+RETURN
+    SWITCH(TRUE(),
+        ISBLANK(_rowVal), BLANK(),
+        _diff <= -0.15, "#C6EFCE",
+        _diff <= -0.05, "#E2EFDA",
+        _diff >= 0.15, "#FFC7CE",
+        _diff >= 0.05, "#FFEB9C",
+        "#FFFFFF"
+    )
+
+
+-- CF - Last Listing Mileage
+-- Conditional formatting for drill-through table: Last Listing Mileage
+-- Compares row value to median. Green = below median (lower mileage),
+-- Red = above median.
+CF - Last Listing Mileage =
+VAR _rowVal = MAX('Vehicle Listings'[Last Listing Mileage])
+VAR _benchmark = CALCULATE([Median Last Listing Mileage], ALLSELECTED('Vehicle Listings'))
+VAR _diff = DIVIDE(_rowVal - _benchmark, _benchmark, 0)
+RETURN
+    SWITCH(TRUE(),
+        ISBLANK(_rowVal), BLANK(),
+        _diff <= -0.15, "#C6EFCE",
+        _diff <= -0.05, "#E2EFDA",
+        _diff >= 0.15, "#FFC7CE",
+        _diff >= 0.05, "#FFEB9C",
+        "#FFFFFF"
+    )
+
+
+-- CF - Total Days on Market
+-- Conditional formatting for drill-through table: Total Days on Market
+-- INVERTED for buyer perspective: above average = green (more negotiating
+-- leverage), below average = red.
+CF - Total Days on Market =
+VAR _rowVal = MAX('Vehicle Listings'[Total Days on Market])
+VAR _benchmark = CALCULATE([Average Vehcile Listing Days on Market], ALLSELECTED('Vehicle Listings'))
+VAR _diff = DIVIDE(_rowVal - _benchmark, _benchmark, 0)
+RETURN
+    SWITCH(TRUE(),
+        ISBLANK(_rowVal), BLANK(),
+        _diff >= 0.15, "#C6EFCE",
+        _diff >= 0.05, "#E2EFDA",
+        _diff <= -0.15, "#FFC7CE",
+        _diff <= -0.05, "#FFEB9C",
+        "#FFFFFF"
+    )
+
+
+-- =============================================================================
+-- VEHICLE LISTINGS METRICS
+-- Display Folder: (none)
+-- Measures for the Vehicle Listings (VIN-level) table on the drill-through page
+-- =============================================================================
+
+-- Number of Vins
+-- Count of VINs in the current filter context
+Number of Vins =
+COUNT('Vehicle Listings'[Vin])
+
+-- Format: #,0
+
+
+-- Median Last Listing Price
+-- Median of the most recent listing price per VIN
+Median Last Listing Price =
+MEDIAN('Vehicle Listings'[Last Listing Price])
+
+-- Format: $#,0
+
+
+-- Median Last Listing Mileage
+-- Median of the most recent mileage per VIN
+Median Last Listing Mileage =
+MEDIAN('Vehicle Listings'[Last Listing Mileage])
+
+-- Format: #,0
+
+
+-- Average Vehcile Listing Days on Market
+-- Average total days on market across filtered VINs
+-- Note: measure name preserved from model (typo: "Vehcile")
+Average Vehcile Listing Days on Market =
+AVERAGE('Vehicle Listings'[Total Days on Market])
+
+
+-- Median Last Listing Price - All Vehicle Listings
+-- Median price across all VINs (removes Is Currently Listed filter)
+Median Last Listing Price - All Vehicle Listings =
+CALCULATE(
+    [Median Last Listing Price],
+    REMOVEFILTERS('Vehicle Listings'[Is Currently Listed]))
+
+-- Format: $#,0
+
+
+-- Median Last Listing Mileage - All Vehicle Listings
+-- Median mileage across all VINs (removes Is Currently Listed filter)
+Median Last Listing Mileage - All Vehicle Listings =
+CALCULATE(
+    [Median Last Listing Mileage],
+    REMOVEFILTERS('Vehicle Listings'[Is Currently Listed]))
+
+
+-- Average Days on Market - All Vehicle Listings
+-- Average DOM across all VINs (removes Is Currently Listed filter)
+Average Days on Market - All Vehicle Listings =
+CALCULATE(
+    [Average Vehcile Listing Days on Market],
+    REMOVEFILTERS('Vehicle Listings'[Is Currently Listed]))
+
+
+-- =============================================================================
+-- HTML — KPI CARD
+-- Display Folder: HTML
+-- Measures powering the KPI Card (HTML Content Secure visual)
+-- =============================================================================
+
+-- KPI Card CSS
+-- Stylesheet for the KPI Card HTML Content Secure visual.
+-- Uses CSS display: table layout for column alignment across rows.
+KPI Card CSS =
+"
+.kpi-container {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    font-family: Segoe UI, sans-serif;
+    padding: 8px 16px;
+}
+.kpi-row {
+    white-space: nowrap;
+    display: table-row;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #e8e8e8;
+}
+.kpi-row > span {
+    display: table-cell;
+    vertical-align: middle;
+    padding: 16px 4px;
+}
+.kpi-row:last-child {
+    border-bottom: none;
+}
+.kpi-label {
+    width: 140px;
+    flex: 0 0 140px;
+    font-size: 16px;
+    color: #666;
+    letter-spacing: 0.3px;
+}
+.kpi-value {
+    flex: 0 0 90px;
+    font-size: 20px;
+    font-weight: 600;
+    color: #1a1a1a;
+    text-align: right;
+    width: 80px;
+}
+.kpi-spark {
+    flex: 0 0 160px;
+    margin: 0 24px;
+    text-align: center;
+    width: 160px;
+}
+.kpi-spark svg {
+    display: block;
+}
+.kpi-growth {
+    flex: 0 0 90px;
+    font-size: 18px;
+    font-weight: 600;
+    text-align: right;
+    width: 90px;
+}
+.kpi-compare {
+    color: #333;
+    font-size: 16px;
+    font-weight: 600;
+    margin-right: 8px;
+    text-align: left;
+}
+.growth-pos { color: #1AAB40; }
+.growth-neg { color: #D64554; }
+.growth-flat { color: #666; }
+"
+
+
+-- KPI Card Body
+-- Full expression maintained in Power BI (400+ lines of DAX).
+-- Builds HTML for 5 KPI rows, each with:
+--   - Label, formatted value, dual SVG sparklines, growth arrow, prior period comparison
+--
+-- Metrics displayed (in order):
+--   1. Median List Price
+--   2. Number of Listings
+--   3. Avg Days on Market
+--   4. Price Reduction %
+--   5. Reduction Rate (% of Listings with Price Reduction)
+--
+-- Key features:
+--   - Period comparison: detects selected timeframe (MTD/QTD/YTD/Rolling 12M)
+--     and calculates prior period using EDATE
+--   - Dual sparklines: current period (solid blue #4A6FA5, 2px) overlaid on
+--     prior period (dotted gray #B3B3B3, 1.5px, stroke-dasharray 4,3)
+--   - Combined y-axis normalization across both periods per metric
+--   - Growth arrows: ▲/▼ with inverted color logic for buyer perspective
+--     (price down = green, days on market up = green)
+--   - Layout: CSS table cells for column-aligned rows
+--   - Dynamic prior period label (_priorLabel: "Nov", "Q3", "2025", "Prior 12M")
+--
+-- See Power BI model for the full expression.
+
+
+-- =============================================================================
+-- HTML — MAKE/MODEL/TRIM MATRIX
+-- Display Folder: HTML
+-- Expandable HTML table for the main dashboard page
+-- =============================================================================
+
+-- HTML Vehicle Table
+-- Expandable Make > Model > Trim table for the HTML Content (Secure) visual.
+-- Builds a nested <details>/<summary> HTML structure with CONCATENATEX across
+-- three levels (Make -> Model -> Trim), each showing Number of Listings,
+-- Median List Price, and Average Days on Market with inline SVG sparklines.
+-- Full expression maintained in Power BI.
+-- Pair with [HTML Vehicle Table CSS].
+
+
+-- HTML Vehicle Table CSS
+-- Parametric stylesheet for [HTML Vehicle Table].
+-- Uses DAX variables as a "control panel" for column widths, gaps, font sizes,
+-- row padding, and alignment — all configurable without editing the CSS itself.
+-- Features: CSS Grid layout, sticky header, expand/collapse chevrons,
+-- alternating row banding, sparkline sizing, hover effects.
+-- Full expression maintained in Power BI.
+
+
+-- =============================================================================
+-- HTML — SPARKLINES
+-- Display Folder: HTML\Sparklines
+-- SVG sparkline measures used inside [HTML Vehicle Table]
+-- All three follow the same time-bucket pattern (Hidden: true)
+-- =============================================================================
+
+-- HTML Spark Listings
+-- SVG sparkline of [Number of Listings] along Date[Date].
+-- The selected date range is split into _N time buckets so the HTML size
+-- never grows with more data. Each bucket averages the daily values that
+-- fall within it. A dot marks the latest point.
+HTML Spark Listings =
+VAR _N = 30
+VAR _W = 90
+VAR _H = 20
+VAR _Pad = 3
+VAR _Min = CALCULATE ( MIN ( 'Date'[Date] ), ALLSELECTED ( Vehicles ), 'Daily Listings' )
+VAR _Max = CALCULATE ( MAX ( 'Date'[Date] ), ALLSELECTED ( Vehicles ), 'Daily Listings' )
+VAR _Span = INT ( _Max - _Min ) + 1
+VAR _Days =
+    ADDCOLUMNS (
+        SUMMARIZE ( 'Daily Listings', 'Date'[Date] ),
+        "@b", INT ( INT ( 'Date'[Date] - _Min ) / _Span * _N ),
+        "@v", [Number of Listings]
+    )
+VAR _Pts = GROUPBY ( _Days, [@b], "@a", AVERAGEX ( CURRENTGROUP (), [@v] ) )
+VAR _Lo = MINX ( _Pts, [@a] )
+VAR _Hi = MAXX ( _Pts, [@a] )
+VAR _Rng = _Hi - _Lo
+VAR _XY =
+    ADDCOLUMNS (
+        _Pts,
+        "@x", ROUND ( _Pad + [@b] / ( _N - 1 ) * ( _W - 2 * _Pad ), 0 ),
+        "@y", IF ( _Rng = 0, _H / 2, ROUND ( _Pad + ( _Hi - [@a] ) / _Rng * ( _H - 2 * _Pad ), 0 ) )
+    )
+VAR _Last = TOPN ( 1, _XY, [@b], DESC )
+RETURN
+    IF (
+        NOT ISEMPTY ( _Days ),
+        "<svg viewBox='0 0 " & _W & " " & _H & "'><polyline points='" & CONCATENATEX ( _XY, [@x] & "," & [@y], " ", [@b], ASC )
+            & "'/><circle cx='" & MAXX ( _Last, [@x] ) & "' cy='" & MAXX ( _Last, [@y] ) & "' r='2.7'/></svg>"
+    )
+
+-- Hidden: true
+
+
+-- HTML Spark Avg List Price
+-- SVG sparkline of [Median List Price] along Date[Date].
+-- Same time-bucket pattern as HTML Spark Listings; substitutes
+-- [Median List Price] for the @v value.
+-- Full expression maintained in Power BI.
+
+-- Hidden: true
+
+
+-- HTML Spark Avg Days on Market
+-- SVG sparkline of [Average Days on Market] along Date[Date].
+-- Same time-bucket pattern as HTML Spark Listings; substitutes
+-- [Average Days on Market] for the @v value.
+-- Full expression maintained in Power BI.
+
+-- Hidden: true
